@@ -1,0 +1,9 @@
+{
+  "name": "dm-supplier-gateway",
+  "version": "1.0.0",
+  "description": "Devaney Maley Supplier Status Gateway with Companies House lookup and supplier-form extraction",
+  "private": true,
+  "dependencies": {
+    "mammoth": "^1.8.0"
+  }
+}

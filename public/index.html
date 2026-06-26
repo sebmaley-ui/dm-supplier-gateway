@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Supplier Status Gateway</title>
+<style>
+:root {
+  --indigo: #2e1f6b;
+  --indigo-deep: #1d1347;
+  --purple: #6b4ce6;
+  --purple-soft: #efeaff;
+  --white: #ffffff;
+  --paper: #f7f6fb;
+  --ink: #1a1530;
+  --muted: #6c6688;
+  --line: #e3e0f0;
+  --clear: #2f8f5b;
+  --light: #b78a1e;
+  --review: #c4631a;
+  --stop: #b32d3a;
+  --radius: 14px;
+  --shadow: 0 6px 24px rgba(29,19,71,0.08);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  line-height: 1.5;
+}
+.wrap { max-width: 940px; margin: 0 auto; padding: 32px 20px 80px; }
+.brandbar { display: flex; align-items: baseline; gap: 12px; margin-bottom: 4px; }
+.brandmark { font-weight: 700; letter-spacing: 0.02em; color: var(--indigo); font-size: 1.05rem; }
+.brandmark .accent { color: var(--purple); }
+.tag { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.14em; color: var(--muted); }
+h1 { font-size: 1.7rem; margin: 18px 0 6px; color: var(--indigo-deep); }
+.sub { color: var(--muted); margin: 0 0 24px; max-width: 660px; }
+
+.sectorpick { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px 22px; margin-bottom: 22px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.sectorpick .sl { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--purple); font-weight: 700; }
+.sectorpick select { flex: 1; min-width: 220px; }
+
+.viewtoggle { display: inline-flex; background: var(--white); border: 1px solid var(--line); border-radius: 999px; padding: 4px; margin-bottom: 26px; }
+.viewtoggle button { border: none; background: transparent; padding: 8px 18px; border-radius: 999px; font-size: 0.85rem; font-weight: 600; color: var(--muted); cursor: pointer; }
+.viewtoggle button.on { background: var(--indigo); color: var(--white); }
+
+.card { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 26px; margin-bottom: 22px; }
+.step-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--purple); font-weight: 700; margin-bottom: 10px; }
+.q { font-size: 1.02rem; font-weight: 600; margin-bottom: 6px; }
+.hint { font-size: 0.85rem; color: var(--muted); margin-bottom: 14px; }
+
+.ledger-group { margin-bottom: 16px; }
+.ledger-group:last-child { margin-bottom: 0; }
+.ledger-head { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 700; margin-bottom: 8px; }
+.ledger-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.lchip { border: 1px solid var(--line); border-radius: 10px; padding: 9px 14px; font-size: 0.86rem; cursor: pointer; background: var(--white); display: flex; align-items: center; gap: 8px; }
+.lchip:hover { border-color: var(--purple); }
+.lchip.sel { background: var(--indigo); color: var(--white); border-color: var(--indigo); }
+.lchip .tagdot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.lchip .tagdot.clears { background: var(--clear); }
+.lchip .tagdot.maybe { background: var(--light); }
+.lchip .tagdot.person { background: var(--review); }
+.lchip.sel .tagdot { box-shadow: 0 0 0 2px rgba(255,255,255,0.5); }
+
+.opts { display: grid; gap: 10px; }
+.opt { display: flex; gap: 12px; align-items: flex-start; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; cursor: pointer; transition: border-color .15s, background .15s; }
+.opt:hover { border-color: var(--purple); }
+.opt.sel { border-color: var(--purple); background: var(--purple-soft); }
+.opt input { margin-top: 3px; accent-color: var(--purple); }
+.opt .lab { font-weight: 600; font-size: 0.92rem; }
+.opt .desc { font-size: 0.82rem; color: var(--muted); }
+
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 640px){ .row { grid-template-columns: 1fr; } }
+
+label.field { display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 6px; }
+input[type=text], select { width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 9px; font-size: 0.92rem; font-family: inherit; background: var(--white); }
+input[type=text]:focus, select:focus { outline: 2px solid var(--purple); border-color: var(--purple); }
+
+.ch-lookup { margin-top: 16px; border: 1px dashed var(--line); border-radius: 10px; padding: 16px; background: var(--paper); }
+.ch-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+.ch-row > div { flex: 1; min-width: 200px; }
+.ch-result { margin-top: 14px; }
+.ch-card { border: 1px solid var(--line); border-radius: 10px; background: var(--white); padding: 14px 16px; }
+.ch-name { font-weight: 700; color: var(--indigo-deep); }
+.ch-meta { font-size: 0.82rem; color: var(--muted); margin-top: 2px; }
+.ch-flags { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+.ch-flag { font-size: 0.78rem; border-radius: 999px; padding: 4px 11px; font-weight: 600; }
+.ch-flag.g { background: var(--clear); color: #fff; }
+.ch-flag.a { background: var(--review); color: #fff; }
+.ch-flag.r { background: var(--stop); color: #fff; }
+.ch-flag.n { background: var(--line); color: var(--ink); }
+.spin { font-size: 0.84rem; color: var(--muted); }
+
+.chiprow { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; font-size: 0.86rem; cursor: pointer; background: var(--white); }
+.chip.sel { background: var(--indigo); color: var(--white); border-color: var(--indigo); }
+
+.actions { display: flex; gap: 12px; flex-wrap: wrap; }
+.btn { border: none; border-radius: 10px; padding: 13px 22px; font-size: 0.95rem; font-weight: 600; cursor: pointer; }
+.btn-primary { background: var(--purple); color: var(--white); }
+.btn-primary:hover { background: #5a3ed1; }
+.btn-ghost { background: transparent; color: var(--indigo); border: 1px solid var(--line); }
+.btn-small { padding: 11px 16px; font-size: 0.88rem; }
+
+.hidden { display: none; }
+
+.result-banner { border-radius: var(--radius); padding: 22px 24px; margin-bottom: 22px; color: var(--white); }
+.result-banner .tier { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.14em; opacity: 0.9; }
+.result-banner h2 { margin: 6px 0 4px; font-size: 1.45rem; }
+.result-banner p { margin: 0; opacity: 0.95; }
+.tier-clear { background: var(--clear); }
+.tier-light { background: var(--light); }
+.tier-review { background: var(--review); }
+.tier-stop { background: var(--stop); }
+
+.reasons { list-style: none; padding: 0; margin: 0; }
+.reasons li { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.reasons li:last-child { border-bottom: none; }
+.dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 7px; flex: none; }
+.dot.r { background: var(--stop); } .dot.a { background: var(--review); } .dot.y { background: var(--light); } .dot.g { background: var(--clear); }
+.reason-t { font-weight: 600; font-size: 0.92rem; }
+.reason-d { font-size: 0.84rem; color: var(--muted); }
+
+.route { background: var(--purple-soft); border-radius: 10px; padding: 16px 18px; margin-top: 18px; }
+.route .rl { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--purple); font-weight: 700; }
+.route .rt { font-weight: 600; margin-top: 4px; }
+
+.compliance-only { border-left: 3px solid var(--purple); }
+.codepath { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem; color: var(--indigo-deep); background: var(--paper); padding: 10px 12px; border-radius: 8px; }
+.disclaimer { font-size: 0.78rem; color: var(--muted); margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--line); }
+
+.import-card { background: linear-gradient(180deg, #ffffff, var(--purple-soft)); border: 1px solid var(--line); }
+.drop { border: 2px dashed var(--line); border-radius: 12px; padding: 22px; text-align: center; cursor: pointer; transition: border-color .15s, background .15s; }
+.drop:hover, .drop.over { border-color: var(--purple); background: rgba(107,76,230,0.04); }
+.drop .dt { font-weight: 600; font-size: 0.95rem; color: var(--indigo-deep); }
+.drop .ds { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
+.extract-summary { margin-top: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--white); padding: 16px 18px; }
+.extract-summary .es-h { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--purple); font-weight: 700; margin-bottom: 10px; }
+.es-line { display: flex; gap: 10px; padding: 7px 0; font-size: 0.88rem; }
+.es-line .es-k { color: var(--muted); min-width: 130px; flex: none; }
+.es-line .es-v { font-weight: 600; }
+.es-pill { display: inline-block; font-size: 0.72rem; border-radius: 999px; padding: 2px 9px; margin-left: 8px; font-weight: 600; }
+.es-pill.read { background: var(--clear); color: #fff; }
+.es-pill.inferred { background: var(--light); color: #fff; }
+.es-note { font-size: 0.82rem; color: var(--review); margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brandbar">
+    <span class="brandmark">Devaney <span class="accent">Maley</span></span>
+    <span class="tag">Supplier Status Gateway</span>
+  </div>
+  <h1 id="title">New supplier check</h1>
+  <p class="sub" id="sub">Pick what you are actually paying for. Most supplier spend clears straight away. Only payments for a person's work need a status check, and the tool tells you when.</p>
+
+  <div class="sectorpick" id="sectorpick">
+    <span class="sl">Organisation type</span>
+    <select id="sectorSel" onchange="setSector(this.value)"></select>
+  </div>
+
+  <div class="viewtoggle">
+    <button id="vReq" class="on" onclick="setView('req')">Requisitioner view</button>
+    <button id="vComp" onclick="setView('comp')">Compliance view</button>
+  </div>
+
+  <form id="form">
+    <div class="card import-card">
+      <div class="step-label">Optional — import their supplier form</div>
+      <div class="q">Have the supplier's new-supplier form? Drop it in and we will fill the fields for you to confirm.</div>
+      <div class="hint">Reads the supplier details and what the work is. It ignores any self-declared tax or IR35 status on the form, since those boxes are unreliable. Nothing is decided for you; you confirm before the check runs.</div>
+      <div class="drop" id="drop" onclick="document.getElementById('docInput').click()">
+        <div class="dt">Drop a .docx here, or click to choose</div>
+        <div class="ds">Word documents only. Rights-protected files need an unprotected copy first.</div>
+      </div>
+      <input type="file" id="docInput" accept=".docx" class="hidden" onchange="handleFile(this.files[0])">
+      <div id="extractBox"></div>
+    </div>
+
+    <div class="card">
+      <div class="step-label">1 — What are you paying for</div>
+      <div class="q">Pick the closest match to what is on the invoice.</div>
+      <div class="hint" id="natureHint"></div>
+      <div id="ledger"></div>
+    </div>
+
+    <div class="card svc-only">
+      <div class="step-label">2 — Who does the work</div>
+      <div class="q">How is the supplier set up?</div>
+      <div class="hint">This decides which rules can apply. The route is very different for a company versus an individual. If it is a company, run the Companies House check so we can read the record for you.</div>
+      <div class="opts" data-group="entity">
+        <label class="opt"><input type="radio" name="entity" value="psc"><span><span class="lab">Limited company</span><span class="desc">They invoice through a limited company. Could be a genuine firm or a one-person company.</span></span></label>
+        <label class="opt"><input type="radio" name="entity" value="sole"><span><span class="lab">Sole trader / self-employed individual</span><span class="desc">They invoice in their own name as self-employed</span></span></label>
+        <label class="opt"><input type="radio" name="entity" value="individual"><span><span class="lab">An individual with no business</span><span class="desc">A person being paid directly, not running a business</span></span></label>
+        <label class="opt"><input type="radio" name="entity" value="agency"><span><span class="lab">Through an agency or third party</span><span class="desc">An agency, umbrella, or another organisation supplies the worker</span></span></label>
+      </div>
+
+      <div class="ch-lookup" id="chBlock">
+        <div class="step-label" style="margin-bottom:8px;">Companies House check</div>
+        <div class="ch-row">
+          <div>
+            <label class="field" for="chName">Company name or number</label>
+            <input type="text" id="chName" placeholder="e.g. a company name, or 12345678">
+          </div>
+          <button type="button" class="btn btn-primary btn-small" onclick="runLookup()">Look up</button>
+        </div>
+        <div class="ch-result" id="chResult"></div>
+      </div>
+    </div>
+
+    <div class="card svc-only">
+      <div class="step-label">3 — What kind of role is this</div>
+      <div class="q" id="roleQ">Which best describes what they will do?</div>
+      <div class="hint" id="roleHint"></div>
+      <select name="role" id="role"></select>
+    </div>
+
+    <div class="card svc-only">
+      <div class="step-label">4 — How the work is done</div>
+      <div class="q">Tick anything that applies.</div>
+      <div class="hint">These are the markers that push a relationship towards employment.</div>
+      <div class="chiprow" id="factors"></div>
+    </div>
+
+    <div class="card svc-only">
+      <div class="step-label">Reference (optional)</div>
+      <div class="row">
+        <div><label class="field" for="supname">Supplier name</label><input type="text" id="supname" placeholder="e.g. A. Supplier"></div>
+        <div><label class="field" for="dept" id="deptLab">Department / requisitioner</label><input type="text" id="dept" placeholder=""></div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="btn btn-primary" onclick="assess()">Check supplier</button>
+      <button type="button" class="btn btn-ghost" onclick="resetForm()">Reset</button>
+    </div>
+  </form>
+
+  <div id="output" class="hidden"></div>
+
+  <p class="disclaimer">This gateway flags where due diligence may be required and routes accordingly. It is a triage aid, not a status determination or tax advice. Companies House data is used to inform routing only. Final decisions rest with the organisation's tax and compliance team.</p>
+</div>
+
+<script>
+/* ============================================================
+   SECTOR PACKS
+   ledgerGroups: grouped real-world spend types.
+     kind: "clears"  -> not personal service, route straight to cleared
+           "person"  -> payment for a person's work, funnel into status engine
+           "maybe"   -> could be either, ask the entity question to disambiguate
+   ============================================================ */
+var sectorPacks = {
+  university: {
+    label: "Universities",
+    title: "New supplier check — Universities",
+    natureHint: "Things like room hire, equipment and printing are not someone's labour and clear straight away. Only pick a teaching/advisory option if you are paying a person for their work.",
+    deptLab: "Department / requisitioner",
+    deptPlaceholder: "e.g. School of Engineering",
+    roleHint: "Some university roles are treated as employment by HMRC almost regardless of the paperwork.",
+    ledgerGroups: [
+      { label: "Facilities & property", items: [
+        ["room_hire","Room / venue / exam hall hire","clears"],
+        ["accommodation","Accommodation / conference facilities","clears"],
+        ["equipment_hire","Equipment hire","clears"]
+      ]},
+      { label: "Goods & supplies", items: [
+        ["equipment","Equipment or instruments","clears"],
+        ["software","Software / licences / subscriptions","clears"],
+        ["books","Books, journals, lab consumables","clears"],
+        ["catering","Catering","clears"],
+        ["printing","Printing / publishing","clears"]
+      ]},
+      { label: "Funding & reimbursement", items: [
+        ["grant","Grant / stipend / scholarship / prize","clears"],
+        ["expenses","Expense reimbursement only","clears"]
+      ]},
+      { label: "Services from a firm", items: [
+        ["prof_services","Professional services from a firm (legal, audit, estates)","maybe"],
+        ["maintenance","Maintenance / building works / cleaning","maybe"],
+        ["it_services","IT or consultancy services from a company","maybe"]
+      ]},
+      { label: "Payment for a person's work", items: [
+        ["teaching","Teaching, lecturing or demonstrating","person"],
+        ["research","Research or academic collaboration","person"],
+        ["advisory","Consultancy or expert advice","person"],
+        ["speaking","A talk, lecture or appearance","person"],
+        ["other_person","Other work done by a person","person"]
+      ]}
+    ],
+    // role pattern only matters on the person path
+    roleGroups: [
+      { label: "Teaching and assessment", roles: [
+        ["visiting_lecturer","Visiting / guest lecturer (recurring teaching)"],
+        ["single_lecture","One-off guest talk or single lecture"],
+        ["demonstrator","Demonstrator, seminar leader, lab assistant"],
+        ["marker","Exam marker, invigilator, moderator"],
+        ["external_examiner","External examiner (validation role)"]
+      ]},
+      { label: "Research and advisory", roles: [
+        ["researcher","Researcher / research collaborator paid individually"],
+        ["consultant","Subject-matter consultant / advisor"],
+        ["clinical","Clinical or honorary academic with payment"]
+      ]},
+      { label: "Other", roles: [
+        ["speaker","External speaker at an event"],
+        ["other","Other / not sure"]
+      ]}
+    ],
+    roleProfile: {
+      visiting_lecturer: { tier:3, note:'Recurring visiting lecturers are frequently treated as employees by HMRC. Teaching delivered as part of the institution points strongly to employment.' },
+      single_lecture:    { tier:1, note:'A genuine one-off talk by an external speaker is usually low risk, but check it is not part of a recurring series.' },
+      demonstrator:      { tier:3, note:'Demonstrators, seminar leaders and lab assistants are typically integrated teaching roles and usually employment.' },
+      marker:            { tier:2, note:'Markers and invigilators are often employees where the work is controlled and recurring. Review needed.' },
+      external_examiner: { tier:2, note:'External examiner appointments follow sector convention but are not automatically outside employment. Confirm how it is paid and structured.' },
+      researcher:        { tier:2, note:'Researchers paid individually need a status review, particularly where they are embedded in a university project.' },
+      consultant:        { tier:2, note:'A subject-matter consultant supplying personal expertise needs status review. The risk turns on control, integration and genuine business.' },
+      clinical:          { tier:2, note:'Clinical and honorary academics with payment are a known complexity area. Route for review.' },
+      speaker:           { tier:1, note:'A single external speaker is usually low risk. Confirm it is genuinely one-off.' },
+      other:             { tier:2, note:'Role not recognised. Default to a status review so nothing slips through.' }
+    },
+    markers: [
+      ["recurring","Ongoing or regular pattern"],
+      ["control","University directs how/when they work"],
+      ["personal","Must do it personally, cannot send a substitute"],
+      ["integrated","Has a university email, office or title"],
+      ["exclusive","Works mainly or only for us"],
+      ["equipment","Uses our equipment and facilities"],
+      ["rateset","We set the rate, not them"],
+      ["ownbiz","Genuinely runs their own business / other clients"]
+    ]
+  }
+};
+
+/* ============================================================
+   COMPANIES HOUSE LOOKUP SEAM
+   In the artifact this returns mock data so the behaviour is
+   visible. In production, point lookupCompany() at the Netlify
+   function (see companies-house function file). Same return shape.
+   ============================================================ */
+var MOCK_CH = {
+  "12000001": { name:"Pennine Venues & Events Ltd", number:"12000001", status:"active", incorporated:"2009-04-12", officers:6, sic:["68209","82301"], sicDesc:["Letting of own real estate","Organisation of conventions and trade shows"] },
+  "12000002": { name:"A. Researcher Consulting Ltd", number:"12000002", status:"active", incorporated:"2026-05-02", officers:1, sic:["70229"], sicDesc:["Management consultancy activities"] },
+  "12000003": { name:"Northgate Facilities Management Plc", number:"12000003", status:"active", incorporated:"1998-11-03", officers:9, sic:["81221","43999"], sicDesc:["Window cleaning / general cleaning of buildings","Other specialised construction"] }
+};
+// crude name->mock resolver for demo typing
+function mockResolve(q){
+  q = (q||'').trim().toLowerCase();
+  if(!q) return null;
+  if(MOCK_CH[q]) return MOCK_CH[q];
+  if(q.indexOf('venue')>-1 || q.indexOf('hall')>-1 || q.indexOf('event')>-1) return MOCK_CH["12000001"];
+  if(q.indexOf('consult')>-1 || q.indexOf('researcher')>-1 || q.indexOf('ltd')===q.length-3) return MOCK_CH["12000002"];
+  if(q.indexOf('facilit')>-1 || q.indexOf('clean')>-1 || q.indexOf('management')>-1) return MOCK_CH["12000003"];
+  // default: an ambiguous youngish single-officer co
+  return { name: q.replace(/\b\w/g,function(c){return c.toUpperCase();}), number:"00000000", status:"active", incorporated:"2025-09-15", officers:1, sic:["62020"], sicDesc:["Information technology consultancy activities"] };
+}
+
+function lookupCompany(query){
+  // Live: calls the Netlify function. Falls back to mock if unavailable.
+  return fetch('/.netlify/functions/companies-house?q=' + encodeURIComponent(query))
+    .then(function(r){ if(!r.ok) throw new Error('fn'); return r.json(); })
+    .catch(function(){ return mockResolve(query); });
+}
+
+// SIC prefixes that read as personal-service / consultancy (PSC-risk)
+var CONSULTANCY_SIC = ["62","70","73","74","82","85","86","90"];
+// SIC prefixes that read as genuine operational businesses
+var OPERATIONAL_SIC = ["10","41","42","43","45","46","47","49","52","55","56","58","61","68","81","93"];
+
+function analyseCompany(c){
+  // returns { profile: 'genuine'|'psc'|'ambiguous', flags:[{sev,txt}], nudge: -1|0|+1 }
+  var flags = [], score = 0;
+  if(!c) return { profile:'unknown', flags:[{sev:'n',txt:'No record found'}], nudge:0 };
+
+  // age
+  var yrs = (Date.now() - new Date(c.incorporated).getTime()) / (365.25*24*3600*1000);
+  if(yrs < 1){ flags.push({sev:'a',txt:'Incorporated under 1 year ago'}); score += 1; }
+  else if(yrs > 5){ flags.push({sev:'g',txt:'Trading 5+ years'}); score -= 1; }
+  else { flags.push({sev:'n',txt:Math.floor(yrs)+' years old'}); }
+
+  // officers
+  if(c.officers <= 1){ flags.push({sev:'a',txt:'Single officer'}); score += 1; }
+  else if(c.officers >= 4){ flags.push({sev:'g',txt:c.officers+' officers'}); score -= 1; }
+  else { flags.push({sev:'n',txt:c.officers+' officers'}); }
+
+  // SIC
+  var sicPref = (c.sic||[]).map(function(s){ return String(s).substring(0,2); });
+  var consult = sicPref.some(function(p){ return CONSULTANCY_SIC.indexOf(p) > -1; });
+  var oper = sicPref.some(function(p){ return OPERATIONAL_SIC.indexOf(p) > -1; });
+  if(oper && !consult){ flags.push({sev:'g',txt:'Operational SIC: '+(c.sicDesc?c.sicDesc[0]:'') }); score -= 1; }
+  else if(consult && !oper){ flags.push({sev:'a',txt:'Consultancy SIC: '+(c.sicDesc?c.sicDesc[0]:'') }); score += 1; }
+  else if(c.sicDesc){ flags.push({sev:'n',txt:c.sicDesc[0]}); }
+
+  // status
+  if(c.status && c.status !== 'active'){ flags.push({sev:'r',txt:'Status: '+c.status}); score += 1; }
+
+  var profile = score >= 2 ? 'psc' : score <= -2 ? 'genuine' : 'ambiguous';
+  var nudge = score >= 2 ? 1 : score <= -2 ? -1 : 0;
+  return { profile:profile, flags:flags, nudge:nudge, score:score };
+}
+
+/* ============================================================
+   DOCUMENT EXTRACTION SEAM
+   In the artifact this returns mock extractions keyed off the
+   filename so the flow is visible. In production, point
+   extractForm() at the Netlify function (extract.js), which runs
+   mammoth on the .docx and calls Claude. Same return shape:
+     { supplier, entity, entityConfidence, workDescription,
+       proposedLedger, ledgerConfidence, note }
+   entity: psc | sole | individual | agency | bodycorp | partnership
+   proposedLedger: a ledger item id from the active pack (or null)
+   ============================================================ */
+var MOCK_EXTRACT = {
+  drinkroot: {
+    supplier: "DRINKROOT5 LIMITED", entity: "psc", entityConfidence: "read",
+    workDescription: "Graduate internship placement — supplier employing and housing a UWL graduate intern",
+    proposedLedger: "advisory", ledgerConfidence: "inferred",
+    note: "Described as the company employing an intern and supplying a placement. This reads as a service supplied by the company, not the personal service of an individual to the university. Likely out of scope — confirm the substance."
+  },
+  hertfordshire: {
+    supplier: "University of Hertfordshire", entity: "bodycorp", entityConfidence: "read",
+    workDescription: "Tuition fee for a transferred student",
+    proposedLedger: "books", ledgerConfidence: "inferred",
+    note: "Supplier is another higher education body supplying an education service. No individual's personal service involved. Reads as out of scope."
+  },
+  maha: {
+    supplier: "Maha Shami", entity: "sole", entityConfidence: "read",
+    workDescription: "Arts workshop and production of a zine — artist/facilitator",
+    proposedLedger: "advisory", ledgerConfidence: "inferred",
+    note: "A sole trader personally delivering a creative service to the university. No intermediary, so status sits with the university as engager. This is the category where the substance matters most — confirm."
+  },
+  strangeface: {
+    supplier: "Strangeface Masks", entity: "partnership", entityConfidence: "read",
+    workDescription: "Supply of theatre masks and puppets — physical goods",
+    proposedLedger: "equipment", ledgerConfidence: "inferred",
+    note: "A partnership supplying physical goods. No personal service. Reads as out of scope."
+  }
+};
+
+function mockExtract(filename){
+  var f = (filename||'').toLowerCase();
+  var key = Object.keys(MOCK_EXTRACT).filter(function(k){ return f.indexOf(k) > -1; })[0];
+  if(key) return MOCK_EXTRACT[key];
+  // generic fallback: a sole trader doing unspecified work, low confidence
+  return {
+    supplier: filename.replace(/\.docx$/i,''), entity: "sole", entityConfidence: "inferred",
+    workDescription: "Work description could not be read with confidence",
+    proposedLedger: null, ledgerConfidence: "inferred",
+    note: "The form could not be parsed confidently. Pick the ledger category and entity yourself."
+  };
+}
+
+function extractForm(file){
+  if(!/\.docx$/i.test(file.name)){ return Promise.reject({msg:'Please upload a .docx file.'}); }
+  // Live: posts the file to the Netlify function. Falls back to mock if unavailable.
+  var fd = new FormData(); fd.append('file', file);
+  return fetch('/.netlify/functions/extract', { method:'POST', body: fd })
+    .then(function(r){ if(!r.ok) throw new Error('fn'); return r.json(); })
+    .then(function(x){ if(x && x.msg && !x.supplier){ throw {msg:x.msg}; } return x; })
+    .catch(function(err){
+      if(err && err.msg) throw err;          // genuine function message (e.g. protected file)
+      return mockExtract(file.name);          // function unreachable -> demo fallback
+    });
+}
+
+// map an extracted entity value to the gateway's radio set
+function mapEntity(e){
+  if(e === 'psc') return 'psc';
+  if(e === 'sole') return 'sole';
+  if(e === 'individual') return 'individual';
+  if(e === 'agency') return 'agency';
+  // bodycorp and partnership are genuine non-personal-service suppliers;
+  // they have no radio, so the ledger pick carries them (usually a 'clears' item)
+  return null;
+}
+
+
+var factors = {};
+var pack = null;
+var ledgerSel = null;       // selected ledger item id
+var ledgerKind = null;      // clears | maybe | person
+var chData = null;          // last Companies House analysis
+
+function qp(name){ var m = new RegExp('[?&]'+name+'=([^&]+)').exec(window.location.search); return m ? decodeURIComponent(m[1]) : ''; }
+
+function init(){
+  var sel = document.getElementById('sectorSel');
+  Object.keys(sectorPacks).forEach(function(k){
+    var o = document.createElement('option'); o.value=k; o.textContent=sectorPacks[k].label; sel.appendChild(o);
+  });
+  var locked = qp('sector');
+  if(locked && sectorPacks[locked]){ document.getElementById('sectorpick').classList.add('hidden'); setSector(locked); }
+  else { setSector(Object.keys(sectorPacks)[0]); }
+}
+
+function setSector(key){
+  pack = sectorPacks[key];
+  document.getElementById('sectorSel').value = key;
+  document.getElementById('title').textContent = pack.title;
+  document.getElementById('natureHint').textContent = pack.natureHint;
+  document.getElementById('roleHint').textContent = pack.roleHint;
+  document.getElementById('deptLab').textContent = pack.deptLab;
+  document.getElementById('dept').placeholder = pack.deptPlaceholder;
+
+  // ledger
+  var L = document.getElementById('ledger'); L.innerHTML='';
+  pack.ledgerGroups.forEach(function(g){
+    var wrap = document.createElement('div'); wrap.className='ledger-group';
+    var h = document.createElement('div'); h.className='ledger-head'; h.textContent=g.label; wrap.appendChild(h);
+    var cw = document.createElement('div'); cw.className='ledger-chips';
+    g.items.forEach(function(it){
+      var c = document.createElement('div'); c.className='lchip'; c.setAttribute('data-id',it[0]); c.setAttribute('data-kind',it[2]);
+      var dot = document.createElement('span'); dot.className='tagdot '+it[2]; c.appendChild(dot);
+      var t = document.createElement('span'); t.textContent=it[1]; c.appendChild(t);
+      c.addEventListener('click', function(){ pickLedger(it[0], it[2], c); });
+      cw.appendChild(c);
+    });
+    wrap.appendChild(cw); L.appendChild(wrap);
+  });
+
+  // roles
+  var roleSel = document.getElementById('role'); roleSel.innerHTML='<option value="">Select a role pattern…</option>';
+  pack.roleGroups.forEach(function(g){
+    var og=document.createElement('optgroup'); og.label=g.label;
+    g.roles.forEach(function(r){ var o=document.createElement('option'); o.value=r[0]; o.textContent=r[1]; og.appendChild(o); });
+    roleSel.appendChild(og);
+  });
+
+  // markers
+  var fr=document.getElementById('factors'); fr.innerHTML='';
+  pack.markers.forEach(function(m){
+    var d=document.createElement('div'); d.className='chip'; d.setAttribute('data-f',m[0]); d.textContent=m[1];
+    d.addEventListener('click', function(){ factors[m[0]]=!factors[m[0]]; d.classList.toggle('sel',factors[m[0]]); });
+    fr.appendChild(d);
+  });
+
+  resetForm();
+}
+
+function pickLedger(id, kind, el){
+  document.querySelectorAll('.lchip').forEach(function(c){ c.classList.remove('sel'); });
+  el.classList.add('sel');
+  ledgerSel = id; ledgerKind = kind;
+  // person + maybe paths need the rest of the form; clears does not
+  var show = (kind === 'person' || kind === 'maybe');
+  document.querySelectorAll('.svc-only').forEach(function(e){ e.style.display = show ? '' : 'none'; });
+}
+
+function selectLedgerById(id){
+  var chip = document.querySelector('.lchip[data-id="'+id+'"]');
+  if(!chip) return false;
+  pickLedger(id, chip.getAttribute('data-kind'), chip);
+  return true;
+}
+
+function setEntityRadio(val){
+  var radio = document.querySelector('input[name="entity"][value="'+val+'"]');
+  if(!radio) return false;
+  radio.checked = true;
+  document.querySelectorAll('input[name="entity"]').forEach(function(o){ o.closest('.opt').classList.remove('sel'); });
+  radio.closest('.opt').classList.add('sel');
+  document.getElementById('chBlock').style.display = (val==='psc') ? '' : 'none';
+  return true;
+}
+
+/* ---- import flow ---- */
+var dropEl = document.getElementById('drop');
+['dragenter','dragover'].forEach(function(ev){ dropEl.addEventListener(ev, function(e){ e.preventDefault(); dropEl.classList.add('over'); }); });
+['dragleave','drop'].forEach(function(ev){ dropEl.addEventListener(ev, function(e){ e.preventDefault(); dropEl.classList.remove('over'); }); });
+dropEl.addEventListener('drop', function(e){ if(e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]); });
+
+function handleFile(file){
+  if(!file) return;
+  var box = document.getElementById('extractBox');
+  box.innerHTML = '<div class="extract-summary"><div class="spin">Reading '+file.name+'…</div></div>';
+  extractForm(file).then(function(x){
+    applyExtraction(x, file.name);
+  }).catch(function(err){
+    box.innerHTML = '<div class="extract-summary"><div class="es-note" style="border:none;padding:0;color:var(--stop);">'+(err && err.msg ? err.msg : 'Could not read this file.')+'</div></div>';
+  });
+}
+
+function applyExtraction(x, filename){
+  var supplierField = document.getElementById('supname');
+  if(supplierField && x.supplier) supplierField.value = x.supplier;
+
+  var ledgerOk = false;
+  if(x.proposedLedger) ledgerOk = selectLedgerById(x.proposedLedger);
+
+  var mappedEntity = mapEntity(x.entity);
+  if(mappedEntity) setEntityRadio(mappedEntity);
+
+  // build the confirmation summary
+  var entityLabel = {
+    psc:'Limited company', sole:'Sole trader / self-employed', individual:'Individual, no business',
+    agency:'Agency / third party', bodycorp:'Body corporate (e.g. another institution)', partnership:'Partnership'
+  }[x.entity] || x.entity;
+
+  var ledgerLbl = x.proposedLedger ? ledgerLabel(x.proposedLedger) : 'Not proposed — pick one below';
+
+  function pill(conf){ return conf==='read' ? '<span class="es-pill read">read from form</span>' : '<span class="es-pill inferred">inferred, confirm</span>'; }
+
+  var html = '<div class="extract-summary">';
+  html += '<div class="es-h">Imported from '+filename+' — confirm before checking</div>';
+  html += '<div class="es-line"><span class="es-k">Supplier</span><span class="es-v">'+(x.supplier||'—')+'</span></div>';
+  html += '<div class="es-line"><span class="es-k">How set up</span><span class="es-v">'+entityLabel+pill(x.entityConfidence)+'</span></div>';
+  html += '<div class="es-line"><span class="es-k">Work described</span><span class="es-v">'+(x.workDescription||'—')+'</span></div>';
+  html += '<div class="es-line"><span class="es-k">Mapped to</span><span class="es-v">'+ledgerLbl+pill(x.ledgerConfidence)+'</span></div>';
+  if(!mappedEntity && (x.entity==='bodycorp' || x.entity==='partnership')){
+    html += '<div class="es-note">This supplier is a '+entityLabel.toLowerCase()+', not an individual providing personal service. The fields below have been set so the check treats it on its substance. Adjust the ledger pick if it is wrong.</div>';
+  }
+  if(x.note){ html += '<div class="es-note">'+x.note+'</div>'; }
+  html += '<div class="es-note" style="color:var(--muted);">Self-declared tax or IR35 status on the form was deliberately ignored. Check the picks above, adjust anything that is wrong, then run the check.</div>';
+  html += '</div>';
+  document.getElementById('extractBox').innerHTML = html;
+  document.getElementById('extractBox').scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+
+function setView(v){
+  view=v;
+  document.getElementById('vReq').classList.toggle('on', v==='req');
+  document.getElementById('vComp').classList.toggle('on', v==='comp');
+  if(!document.getElementById('output').classList.contains('hidden')) assess();
+}
+
+document.querySelectorAll('.opt input').forEach(function(inp){
+  inp.addEventListener('change', function(){
+    document.querySelectorAll('input[name="'+inp.name+'"]').forEach(function(o){ o.closest('.opt').classList.remove('sel'); });
+    inp.closest('.opt').classList.add('sel');
+    // show CH block only for company-ish entities
+    var e = inp.value;
+    document.getElementById('chBlock').style.display = (e==='psc') ? '' : 'none';
+  });
+});
+
+function getVal(name){ var el=document.querySelector('input[name="'+name+'"]:checked'); return el?el.value:''; }
+
+function runLookup(){
+  var q = document.getElementById('chName').value;
+  var box = document.getElementById('chResult');
+  if(!q.trim()){ box.innerHTML='<div class="spin">Enter a company name or number first.</div>'; return; }
+  box.innerHTML='<div class="spin">Searching Companies House…</div>';
+  lookupCompany(q).then(function(c){
+    var a = analyseCompany(c);
+    chData = a;
+    if(!c){ box.innerHTML='<div class="ch-card"><div class="ch-name">No record found</div><div class="ch-meta">Could not match a company. Continue and the Tax team can verify.</div></div>'; return; }
+    var flagHtml = a.flags.map(function(f){ return '<span class="ch-flag '+f.sev+'">'+f.txt+'</span>'; }).join('');
+    var verdict = a.profile==='genuine' ? 'Reads as a genuine trading business' : a.profile==='psc' ? 'Reads as a personal service company' : 'Mixed signals, review needed';
+    box.innerHTML =
+      '<div class="ch-card"><div class="ch-name">'+c.name+'</div>'+
+      '<div class="ch-meta">No. '+c.number+' &middot; incorporated '+c.incorporated+' &middot; '+c.officers+' officer(s) &middot; '+c.status+'</div>'+
+      '<div class="ch-flags">'+flagHtml+'</div>'+
+      '<div class="ch-meta" style="margin-top:10px;font-weight:600;color:var(--indigo-deep);">'+verdict+'. This will adjust the result.</div></div>';
+  });
+}
+
+function resetForm(){
+  document.getElementById('form').reset();
+  factors={}; ledgerSel=null; ledgerKind=null; chData=null;
+  document.querySelectorAll('.sel').forEach(function(e){ e.classList.remove('sel'); });
+  document.getElementById('chResult').innerHTML='';
+  document.getElementById('chBlock').style.display='none';
+  document.getElementById('extractBox').innerHTML='';
+  document.getElementById('output').classList.add('hidden');
+  document.querySelectorAll('.svc-only').forEach(function(e){ e.style.display=''; });
+}
+
+function assess(){
+  if(!ledgerSel){
+    var o=document.getElementById('output');
+    o.innerHTML='<div class="card"><div class="reason-t">Pick what you are paying for first.</div></div>';
+    o.classList.remove('hidden'); o.scrollIntoView({behavior:'smooth'}); return;
+  }
+
+  var entity = getVal('entity');
+  var role = document.getElementById('role').value;
+  var supname = document.getElementById('supname').value || 'This supplier';
+  var dept = document.getElementById('dept').value;
+  var reasons=[], tier=0, codepath='', route='';
+
+  // ---- clears path: not personal service ----
+  if(ledgerKind === 'clears'){
+    var lbl = ledgerLabel(ledgerSel);
+    finish(0, [{sev:'g', t:lbl, d:'This is not payment for a person\'s labour, so off-payroll and employment status rules do not apply. Confirm there is no individual\'s personal service bundled into it.'}], 'Path A — not personal service ('+ledgerSel+'). Cleared.', 'No status action. Proceed with normal procurement checks.', supname, dept, role, entity, ledgerSel);
+    return;
+  }
+
+  // ---- maybe + person paths run the entity router ----
+  if(entity === 'psc'){
+    reasons.push({sev:'a', t:'Limited company — off-payroll rules in scope', d:'A worker supplying through a limited company falls to be considered under the off-payroll working rules (Chapter 10), which may need a Status Determination Statement. The Companies House check helps tell a genuine firm from a personal service company.'});
+    codepath = 'Path C — limited company. Chapter 10 baseline.';
+    route = 'Route to Tax team for off-payroll (Chapter 10) review.';
+    tier = Math.max(tier, 2);
+
+    // Companies House nudge
+    if(chData){
+      if(chData.nudge < 0){
+        reasons.push({sev:'g', t:'Companies House: genuine business profile', d:'Record reads as an established trading company ('+chData.flags.map(function(f){return f.txt;}).join('; ')+'). Supports a genuine arm\'s length supply rather than a PSC.'});
+        tier = Math.max(0, tier - 1);
+        if(ledgerKind === 'maybe'){ route = 'Light-touch check. Companies House supports a genuine business supply.'; }
+      } else if(chData.nudge > 0){
+        reasons.push({sev:'r', t:'Companies House: personal service company profile', d:'Record reads as a one-person service company ('+chData.flags.map(function(f){return f.txt;}).join('; ')+'). Strengthens the off-payroll concern.'});
+        tier = Math.max(tier, 3);
+      } else {
+        reasons.push({sev:'a', t:'Companies House: mixed signals', d:'The record is not clear cut ('+chData.flags.map(function(f){return f.txt;}).join('; ')+'). Tax team to verify.'});
+      }
+    } else {
+      reasons.push({sev:'y', t:'Companies House check not run', d:'Running the company check would sharpen this result. Without it the off-payroll baseline applies.'});
+    }
+  } else if(entity === 'sole'){
+    reasons.push({sev:'a', t:'Sole trader — employment status, not IR35', d:'IR35 does not apply to sole traders. The exposure is whether they are really an employee for tax (PAYE and NIC) plus s44 ITEPA agency rules. The liability sits with the organisation.'});
+    codepath = 'Path D — sole trader. Employment status + s44 ITEPA.';
+    route = 'Route to Tax team for employment status review (PAYE/NIC and s44).';
+    tier = Math.max(tier, 2);
+  } else if(entity === 'individual'){
+    reasons.push({sev:'r', t:'Individual paid directly — high employment risk', d:'Paying an individual with no business directly is the highest-risk pattern. If they are not genuinely self-employed they should likely be on payroll.'});
+    codepath = 'Path E — direct individual. Default to payroll unless cleared.';
+    route = 'Route to Tax/Payroll. Treat as likely employment until reviewed.';
+    tier = Math.max(tier, 3);
+  } else if(entity === 'agency'){
+    reasons.push({sev:'a', t:'Supplied through an agency or umbrella', d:'Agency supply brings s44 ITEPA and, for umbrellas, the joint and several liability regime into play. Diligence sits on the labour supply chain.'});
+    codepath = 'Path F — agency/umbrella. s44 ITEPA + umbrella JSL.';
+    route = 'Route to Tax for labour supply chain due diligence.';
+    tier = Math.max(tier, 2);
+  } else {
+    reasons.push({sev:'a', t:'Supplier set-up not specified', d:'We cannot route this without knowing how the supplier is engaged. Default to review.'});
+    tier = Math.max(tier, 2);
+  }
+
+  // role overlay only meaningful on the person path
+  if(ledgerKind === 'person' && role && pack.roleProfile[role]){
+    var rp = pack.roleProfile[role];
+    var sev = rp.tier>=3?'r':rp.tier===2?'a':rp.tier===1?'y':'g';
+    reasons.push({sev:sev, t:'Role pattern: '+document.querySelector('#role option[value="'+role+'"]').textContent, d:rp.note});
+    tier = Math.max(tier, rp.tier);
+  }
+
+  // markers
+  var emp=['recurring','control','personal','integrated','exclusive','equipment','rateset'];
+  var hits=emp.filter(function(f){ return factors[f]; });
+  if(hits.length>=4){ reasons.push({sev:'r', t:hits.length+' employment markers present', d:'A strong cluster of control, integration and personal-service markers. This looks like employment.'}); tier=Math.max(tier,3); }
+  else if(hits.length>=2){ reasons.push({sev:'a', t:hits.length+' employment markers present', d:'Several markers pointing towards employment. A status review is warranted.'}); tier=Math.max(tier,2); }
+  else if(hits.length===1){ reasons.push({sev:'y', t:'One employment marker present', d:'A single marker is not decisive but is worth noting.'}); tier=Math.max(tier,1); }
+  if(factors.ownbiz){ reasons.push({sev:'g', t:'Genuine independent business indicated', d:'Evidence of other clients and a real business supports self-employed status, though it does not settle it.'}); }
+
+  finish(tier, reasons, codepath, route, supname, dept, role, entity, ledgerSel);
+}
+
+function ledgerLabel(id){
+  var out=id;
+  pack.ledgerGroups.forEach(function(g){ g.items.forEach(function(it){ if(it[0]===id) out=it[1]; }); });
+  return out;
+}
+
+function finish(tier, reasons, codepath, route, supname, dept, role, entity, ledger){
+  var tiers=[
+    {cls:'tier-clear', label:'Cleared', head:'No due diligence required', msg:'You can set this supplier up without a status check.'},
+    {cls:'tier-light', label:'Light touch', head:'Quick confirmation only', msg:'Low risk, but confirm the points below before set-up.'},
+    {cls:'tier-review', label:'Status review', head:'Send to the Tax team', msg:'This supplier needs a status review before set-up.'},
+    {cls:'tier-stop', label:'Likely employment', head:'Stop and route to Tax / Payroll', msg:'This looks like employment. Do not set up as a supplier until reviewed.'}
+  ];
+  var t=tiers[tier];
+  var html='';
+  html += '<div class="result-banner '+t.cls+'"><div class="tier">'+t.label+'</div><h2>'+t.head+'</h2><p>'+t.msg+'</p></div>';
+  if(dept || supname){ html += '<div class="card" style="padding:14px 20px;color:var(--muted);font-size:0.86rem;">'+supname+(dept?' &middot; '+dept:'')+'</div>'; }
+  html += '<div class="card"><div class="step-label">Why</div><ul class="reasons">';
+  reasons.forEach(function(r){ html += '<li><span class="dot '+r.sev+'"></span><span><span class="reason-t">'+r.t+'</span><br><span class="reason-d">'+r.d+'</span></span></li>'; });
+  html += '</ul><div class="route"><div class="rl">Next step</div><div class="rt">'+route+'</div></div>';
+  if(view==='comp'){
+    html += '<div class="route compliance-only" style="margin-top:14px;background:var(--paper);"><div class="rl">Compliance — routing logic</div>';
+    html += '<div class="codepath" style="margin-top:8px;">'+(codepath||'—')+'</div>';
+    html += '<div style="font-size:0.82rem;color:var(--muted);margin-top:10px;">Sector: '+pack.label+' &middot; ledger='+ledger+' ('+ledgerKind+') &middot; entity='+(entity||'—')+' &middot; role='+(role||'—')+' &middot; CH='+(chData?(chData.profile+'/score'+chData.score):'not run')+' &middot; markers='+(Object.keys(factors).filter(function(k){return factors[k];}).join(', ')||'none')+'</div></div>';
+  }
+  html += '</div>';
+  var out=document.getElementById('output'); out.innerHTML=html; out.classList.remove('hidden'); out.scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+init();
+</script>
+</body>
+</html>
